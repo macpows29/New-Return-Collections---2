@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>geng-geng AI Knowledge Base</title>
+
+  <style>
+    :root { --red:#c40000; --white:#fff; --gray:#f4f4f4; --dark:#121212; }
+    body { margin:0; font-family:Arial; background:var(--gray); }
+    header { background:var(--red); color:var(--white); padding:14px; text-align:center; font-size:22px; font-weight:bold; }
+    .container { max-width:900px; margin:auto; padding:15px; }
+    .card { background:var(--white); padding:15px; border-radius:12px; margin-bottom:12px; box-shadow:0 2px 6px rgba(0,0,0,.1); }
+    input, textarea { width:100%; padding:10px; border-radius:8px; border:1px solid #ccc; margin-top:8px; }
+    button { background:var(--red); color:var(--white); border:none; padding:10px 14px; border-radius:8px; cursor:pointer; margin-top:8px; }
+    .hidden { display:none; }
+    .search-row { display:flex; gap:10px; }
+    .dark { background:var(--dark); color:var(--white); }
+    .dark .card { background:#1e1e1e; }
+  </style>
+</head>
+<body>
+
+<header>geng-geng AI Knowledge Base</header>
+
+<div class="container">
+
+  <!-- ADMIN LOGIN -->
+  <div id="loginCard" class="card">
+    <h3>Admin Login</h3>
+    <input id="user" placeholder="Username" />
+    <input id="pass" type="password" placeholder="Password" />
+    <button onclick="login()">Login</button>
+  </div>
+
+  <!-- ADMIN PANEL -->
+  <div id="adminPanel" class="card hidden">
+    <h3>Admin Panel – Upload Knowledge</h3>
+
+    <textarea id="textKnowledge" rows="4" placeholder="Paste text knowledge here..."></textarea>
+
+    <input type="file" id="fileKnowledge" multiple />
+
+    <button onclick="addKnowledge()">Save Knowledge</button>
+
+    <hr>
+    <h4>Stored Knowledge</h4>
+    <div id="knowledgeList"></div>
+  </div>
+
+  <!-- SEARCH FOR AGENTS -->
+  <div class="card">
+    <h3>Agent Search</h3>
+    <div class="search-row">
+      <input id="searchInput" placeholder="Type question or keyword..." />
+      <button onclick="searchKB()">Search</button>
+    </div>
+    <div id="searchResults"></div>
+  </div>
+
+  <!-- CHATGPT CHATBOT -->
+  <div class="card">
+    <h3>AI Chatbot</h3>
+    <div id="chatBox"></div>
+
+    <div class="search-row">
+      <input id="chatInput" placeholder="Ask AI using your knowledge..." />
+      <button onclick="askAI()">Send</button>
+    </div>
+  </div>
+
+  <button onclick="toggleDark()">Toggle Dark Mode</button>
+
+</div>
+
+<script>
+
+// ====== INSERT YOUR OPENAI KEY ======
+const OPENAI_API_KEY = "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";
+
+let KB = JSON.parse(localStorage.getItem("gengKB") || "[]");
+
+// ===== LOGIN =====
+function login(){
+  if(user.value === "admin" && pass.value === "admin123"){
+    loginCard.classList.add("hidden");
+    adminPanel.classList.remove("hidden");
+    renderKB();
+  } else alert("Wrong login");
+}
+
+// ===== SAVE KNOWLEDGE =====
+function saveKB(){ localStorage.setItem("gengKB", JSON.stringify(KB)); }
+
+async function addKnowledge(){
+  if(textKnowledge.value.trim()){
+    KB.push(textKnowledge.value.trim());
+    textKnowledge.value = "";
+  }
+
+  const files = fileKnowledge.files;
+  for(const f of files){
+    const txt = await f.text();
+    KB.push(txt.substring(0,4000));
+  }
+
+  saveKB();
+  renderKB();
+  alert("Knowledge saved!");
+}
+
+function renderKB(){
+  knowledgeList.innerHTML = KB.map(k=>`<div class='card'>${k.substring(0,200)}...</div>`).join("");
+}
+
+// ===== SEARCH =====
+function searchKB(){
+  const q = searchInput.value.toLowerCase();
+  const results = KB.filter(k => k.toLowerCase().includes(q));
+
+  searchResults.innerHTML = results.length
+    ? results.map(r=>`<div class='card'>${r}</div>`).join("")
+    : "No results found.";
+}
+
+// ===== CHATGPT =====
+async function askAI(){
+  const question = chatInput.value;
+  if(!question) return;
+
+  chatBox.innerHTML += `<p><b>You:</b> ${question}</p>`;
+
+  const res = await fetch("https://api.openai.com/v1/chat/completions",{
+    method:"POST",
+    headers:{
+      "Content-Type":"application/json",
+      "Authorization":`Bearer ${OPENAI_API_KEY}`
+    },
+    body:JSON.stringify({
+      model:"gpt-4o-mini",
+      messages:[
+        {role:"system", content: KB.join("\n\n")},
+        {role:"user", content: question}
+      ]
+    })
+  });
+
+  const data = await res.json();
+  const reply = data.choices?.[0]?.message?.content || "No response.";
+
+  chatBox.innerHTML += `<p><b>AI:</b> ${reply}</p>`;
+  chatInput.value = "";
+}
+
+// ===== DARK MODE =====
+function toggleDark(){ document.body.classList.toggle("dark"); }
+
+</script>
+
+</body>
+</html>
